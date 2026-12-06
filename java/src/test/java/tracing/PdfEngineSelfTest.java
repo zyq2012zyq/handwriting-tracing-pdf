@@ -42,6 +42,11 @@ public final class PdfEngineSelfTest {
         check(rendered.contains("测试者") && rendered.contains("【待填写：班级】"), "示例字段替换失败。");
 
         Path folder = Files.createTempDirectory("tracing-java-test-");
+        Path project = folder.resolve("draft.htrace");
+        Map<String, String> projectValues = Map.of("body", "中文正文\n第二行", "fontSize", "21.5",
+                "field.入团申请书.姓名", "测试者");
+        ProjectFile.save(project, projectValues);
+        check(ProjectFile.load(project).equals(projectValues), "项目保存或重新打开失败。");
         Path blank = folder.resolve("blank.pdf");
         PdfEngine.Result result = PdfEngine.generate("第一页。\n\\f\n第二页。", blank,
                 options(font, null, "", 2));
@@ -77,7 +82,14 @@ public final class PdfEngineSelfTest {
             document.save(template.toFile());
         }
         Path output = folder.resolve("template-result.pdf");
+        byte[] originalTemplate = Files.readAllBytes(template);
         PdfEngine.generate("模板第二页。", output, options(font, template, "2", 2));
+        check(java.util.Arrays.equals(originalTemplate, Files.readAllBytes(template)), "原模板被修改。");
+        try {
+            PdfEngine.generate("不应覆盖模板。", template, options(font, template, "2", 2));
+            throw new AssertionError("导出到原模板位置未被阻止。");
+        } catch (IllegalArgumentException expected) { }
+        check(java.util.Arrays.equals(originalTemplate, Files.readAllBytes(template)), "原模板被覆盖。");
         try (PDDocument document = Loader.loadPDF(output.toFile())) {
             check(document.getNumberOfPages() == 1, "模板页码选择失败。");
             String extracted = new PDFTextStripper().getText(document);

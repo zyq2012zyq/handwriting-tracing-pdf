@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.BorderFactory;
@@ -84,6 +85,9 @@ public final class TracingApp extends JFrame {
     private final JLabel exampleDescription = label("直接在下方输入或粘贴文字。", MUTED);
     private final JPanel exampleFields = column();
     private final Map<String, JTextField> fieldInputs = new LinkedHashMap<>();
+    private final Map<String, Map<String, String>> exampleDrafts = new HashMap<>();
+    private String activeExample;
+    private Path projectPath;
     private final JPanel blankPanel = column();
     private final JPanel templatePanel = column();
     private final JPanel advancedPanel = column();
@@ -127,7 +131,14 @@ public final class TracingApp extends JFrame {
         JLabel subtitle = label("选页面 · 选字体 · 填示例 · 编辑正文 · 导出 PDF", MUTED);
         subtitle.setBorder(new EmptyBorder(4, 0, 0, 0));
         header.add(subtitle);
-        root.add(header, BorderLayout.NORTH);
+        JPanel headerRow = row();
+        headerRow.setBackground(BACKGROUND);
+        headerRow.add(header);
+        headerRow.add(Box.createHorizontalGlue());
+        headerRow.add(button("打开项目", false, this::openProject));
+        headerRow.add(Box.createHorizontalStrut(8));
+        headerRow.add(button("保存项目", false, this::saveProject));
+        root.add(headerRow, BorderLayout.NORTH);
 
         ScrollColumn controls = new ScrollColumn();
         controls.setBorder(new EmptyBorder(16, 16, 16, 16));
@@ -292,19 +303,134 @@ public final class TracingApp extends JFrame {
     }
 
     private void updateExample() {
+        rememberExampleFields();
         ExampleTemplates.Example example = (ExampleTemplates.Example) examples.getSelectedItem();
         exampleFields.removeAll();
         fieldInputs.clear();
         if (example != null) {
+            activeExample = example.name();
             exampleDescription.setText(example.description());
             for (String field : example.fields()) {
                 JTextField input = new JTextField();
+                input.setText(exampleDrafts.getOrDefault(example.name(), Map.of()).getOrDefault(field, ""));
                 fieldInputs.put(field, input);
                 exampleFields.add(fieldRow(field, input, null));
             }
         }
         exampleFields.revalidate();
         exampleFields.repaint();
+    }
+
+    private void rememberExampleFields() {
+        if (activeExample == null) return;
+        Map<String, String> values = new LinkedHashMap<>();
+        fieldInputs.forEach((name, input) -> values.put(name, input.getText()));
+        exampleDrafts.put(activeExample, values);
+    }
+
+    private void saveProject() {
+        try {
+            Path destination = projectPath;
+            if (destination == null) {
+                JFileChooser chooser = new JFileChooser();
+                chooser.setDialogTitle("保存可编辑项目");
+                chooser.setSelectedFile(new File("手写拓印项目.htrace"));
+                chooser.setFileFilter(new FileNameExtensionFilter("手写拓印项目", "htrace"));
+                if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+                destination = chooser.getSelectedFile().toPath();
+                if (!destination.getFileName().toString().toLowerCase().endsWith(".htrace")) {
+                    destination = Path.of(destination + ".htrace");
+                }
+                if (Files.exists(destination) && JOptionPane.showConfirmDialog(this,
+                        "项目文件已存在，覆盖吗？", "确认保存", JOptionPane.YES_NO_OPTION)
+                        != JOptionPane.YES_OPTION) return;
+            }
+            rememberExampleFields();
+            Map<String, String> values = new LinkedHashMap<>();
+            values.put("body", body.getText());
+            values.put("example", ((ExampleTemplates.Example) examples.getSelectedItem()).name());
+            values.put("mode", templateMode.isSelected() ? "template" : "blank");
+            values.put("template", templatePath.getText());
+            values.put("pages", pageSpec.getText());
+            values.put("blankPages", number(blankPages).toString());
+            values.put("font", fontPath.getText());
+            values.put("fallback", fallbackPath.getText());
+            values.put("title", titleField.getText());
+            for (Map.Entry<String, JSpinner> setting : numericSettings().entrySet()) {
+                values.put(setting.getKey(), number(setting.getValue()).toString());
+            }
+            values.put("guides", Boolean.toString(guides.isSelected()));
+            values.put("border", Boolean.toString(border.isSelected()));
+            exampleDrafts.forEach((name, fields) -> fields.forEach((field, value) ->
+                    values.put("field." + name + "." + field, value)));
+            ProjectFile.save(destination, values);
+            projectPath = destination;
+            setTitle("手写拓印 PDF 制作器 · " + destination.getFileName());
+            status.setText("项目已保存：" + destination);
+        } catch (Exception ex) { showError(ex); }
+    }
+
+    private void openProject() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("打开可编辑项目");
+        chooser.setFileFilter(new FileNameExtensionFilter("手写拓印项目", "htrace"));
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        if (!body.getText().isBlank() && JOptionPane.showConfirmDialog(this,
+                "打开项目会替换当前内容和设置。继续吗？", "打开项目", JOptionPane.YES_NO_OPTION)
+                != JOptionPane.YES_OPTION) return;
+        try {
+            Path source = chooser.getSelectedFile().toPath();
+            Map<String, String> values = ProjectFile.load(source);
+            body.setText(values.getOrDefault("body", ""));
+            templatePath.setText(values.getOrDefault("template", ""));
+            pageSpec.setText(values.getOrDefault("pages", "1-2"));
+            blankPages.setValue(Integer.parseInt(values.getOrDefault("blankPages", "2")));
+            fontPath.setText(values.getOrDefault("font", ""));
+            fallbackPath.setText(values.getOrDefault("fallback", ""));
+            titleField.setText(values.getOrDefault("title", ""));
+            for (Map.Entry<String, JSpinner> setting : numericSettings().entrySet()) {
+                String stored = values.get(setting.getKey());
+                if (stored != null) {
+                    Number current = (Number) setting.getValue().getValue();
+                    setting.getValue().setValue(current instanceof Integer
+                            ? Integer.parseInt(stored) : Double.parseDouble(stored));
+                }
+            }
+            guides.setSelected(Boolean.parseBoolean(values.getOrDefault("guides", "true")));
+            border.setSelected(Boolean.parseBoolean(values.getOrDefault("border", "true")));
+            exampleDrafts.clear();
+            values.forEach((key, value) -> {
+                if (!key.startsWith("field.")) return;
+                String pair = key.substring(6);
+                int split = pair.lastIndexOf('.');
+                if (split > 0) exampleDrafts.computeIfAbsent(pair.substring(0, split),
+                        ignored -> new LinkedHashMap<>()).put(pair.substring(split + 1), value);
+            });
+            activeExample = null;
+            for (ExampleTemplates.Example example : ExampleTemplates.ALL) {
+                if (example.name().equals(values.get("example"))) { examples.setSelectedItem(example); break; }
+            }
+            updateExample();
+            templateMode.setSelected("template".equals(values.get("mode")));
+            blankMode.setSelected(!templateMode.isSelected());
+            updatePageMode();
+            projectPath = source;
+            setTitle("手写拓印 PDF 制作器 · " + source.getFileName());
+            status.setText("项目已打开：" + source);
+        } catch (Exception ex) { showError(ex); }
+    }
+
+    private Map<String, JSpinner> numericSettings() {
+        Map<String, JSpinner> settings = new LinkedHashMap<>();
+        settings.put("fontSize", fontSize);
+        settings.put("lineSpacing", lineSpacing);
+        settings.put("charSpacing", charSpacing);
+        settings.put("leftMargin", leftMargin);
+        settings.put("topMargin", topMargin);
+        settings.put("rightMargin", rightMargin);
+        settings.put("bottomMargin", bottomMargin);
+        settings.put("indent", indent);
+        return settings;
     }
 
     private void applyExample() {

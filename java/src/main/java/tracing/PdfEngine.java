@@ -68,6 +68,10 @@ public final class PdfEngine {
 
     public static Result generate(String text, Path output, Options options) throws IOException {
         validate(text, options);
+        if (options.template() != null && output.toAbsolutePath().normalize()
+                .equals(options.template().toAbsolutePath().normalize())) {
+            throw new IllegalArgumentException("导出位置不能是原模板 PDF；请选择其他文件名。");
+        }
         try (PDDocument document = new PDDocument()) {
             if (options.template() != null) {
                 try (PDDocument template = Loader.loadPDF(options.template().toFile())) {
@@ -167,7 +171,13 @@ public final class PdfEngine {
             }
             Path parent = output.toAbsolutePath().getParent();
             if (parent != null) Files.createDirectories(parent);
-            document.save(output.toFile());
+            Path temporary = Files.createTempFile(parent, ".tracing-pdf-", ".tmp");
+            try {
+                document.save(temporary.toFile());
+                ProjectFile.replace(temporary, output.toAbsolutePath());
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
             return new Result(document.getNumberOfPages(), characters, List.copyOf(lines),
                     Set.copyOf(fallbackCharacters));
         }

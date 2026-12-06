@@ -9,6 +9,7 @@ $javaRoot = Join-Path $project 'java'
 $libDir = Join-Path $javaRoot 'lib'
 $buildDir = Join-Path $javaRoot 'build'
 $jarName = 'pdfbox-app-3.0.8.jar'
+$appVersion = '1.1.0'
 $expectedHash = '768847238f683568507bf73570a2b6fedcbe58b25c7b4f97fba536ba110b290fe96ba065aed58629d41fb94857d76bc1978c2f31d294b553c69f287f71ee9600'
 $dependency = Join-Path $libDir $jarName
 
@@ -58,7 +59,7 @@ $manifest = Join-Path $buildDir 'manifest.mf'
 if ($LASTEXITCODE -ne 0) { throw 'JAR 打包失败。' }
 Copy-Item -LiteralPath $dependency -Destination (Join-Path $inputDir $jarName)
 
-& jpackage --type app-image --name HandwritingTracing --app-version 1.0.0 `
+& jpackage --type app-image --name HandwritingTracing --app-version $appVersion `
     --vendor 'Handwriting Tracing' --description 'Selectable-text handwriting tracing PDF creator' `
     --input $inputDir --main-jar 'HandwritingTracing.jar' --main-class tracing.TracingApp `
     --icon (Join-Path $javaRoot 'assets\app.ico') --dest $packageDir
@@ -85,10 +86,10 @@ if ($BuildInstaller) {
     }
     $installerDir = Join-Path $buildDir 'installer'
     New-Item -ItemType Directory -Force -Path $installerDir | Out-Null
-    & jpackage --type exe --name HandwritingTracing --app-version 1.0.0 `
+    & jpackage --type exe --name HandwritingTracing --app-version $appVersion `
         --vendor 'Handwriting Tracing' --description 'Selectable-text handwriting tracing PDF creator' `
         --app-image (Join-Path $packageDir 'HandwritingTracing') --dest $installerDir `
         --win-per-user-install --win-shortcut --win-menu --license-file (Join-Path $project 'LICENSE')
     if ($LASTEXITCODE -ne 0) { throw 'Windows 安装版打包失败。' }
-    Write-Host "安装版：$(Join-Path $installerDir 'HandwritingTracing-1.0.0.exe')"
+    Write-Host "安装版：$(Join-Path $installerDir "HandwritingTracing-$appVersion.exe")"
 }
