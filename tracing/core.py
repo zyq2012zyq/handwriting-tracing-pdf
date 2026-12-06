@@ -193,6 +193,9 @@ def generate_pdf(text: str, output: Path, config: LayoutConfig) -> RenderResult:
                 page.insert_font(fontname="FallbackFont", fontfile=str(config.fallback_font_path))
             available.append(page)
 
+        # Adding pages can invalidate earlier PyMuPDF Page handles.
+        available = [document[index] for index in range(len(document))]
+
         paragraphs = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
         cursor = 0
         count_lines = [0] * len(available)

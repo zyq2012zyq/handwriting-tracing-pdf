@@ -18,6 +18,23 @@ class ParsePagesTests(unittest.TestCase):
 
 
 class PdfIntegrationTests(unittest.TestCase):
+    def test_two_blank_pages_keep_selectable_text(self):
+        font = os.getenv("TRACING_TEST_FONT")
+        if not font or not Path(font).is_file():
+            self.skipTest("Set TRACING_TEST_FONT to a Chinese TTF/OTF to run PDF integration test")
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "two-pages.pdf"
+            result = generate_pdf(
+                "第一页。\n\\f\n第二页。",
+                output,
+                LayoutConfig(font_path=Path(font), blank_pages=2),
+            )
+            with pymupdf.open(output) as doc:
+                self.assertEqual(len(doc), 2)
+                self.assertIn("第一页。", doc[0].get_text())
+                self.assertIn("第二页。", doc[1].get_text())
+            self.assertEqual(result.pages, 2)
+
     def test_selectable_text_and_template_page_selection(self):
         font = os.getenv("TRACING_TEST_FONT")
         if not font or not Path(font).is_file():

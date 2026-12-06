@@ -5,6 +5,8 @@ __pycache__/
 *.png
 *.ttf
 *.otf
+*.exe
+*.zip
 dist/
 build/
 *.spec
