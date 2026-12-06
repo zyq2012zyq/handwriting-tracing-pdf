@@ -1,54 +1,34 @@
 # 手写拓印 PDF 制作器
 
-一款本地运行的 Windows 图形应用。选择页面和字体、输入文字，即可预览并导出手写风格拓印 PDF。文字保留为可选择、可搜索、可复制的 PDF 文字对象；浅蓝参考线和外框是矢量线条。
+Java 编写的 Windows 桌面软件，界面简洁，无动画。选择页面和电脑里的字体，输入或生成示例正文，即可预览并导出可打印的 PDF。正文是嵌入字体的 PDF 文字对象，可选择、搜索、复制；参考线和外框是矢量线条。
 
-## 启动应用
+## 使用软件
 
-如果已有打包好的 `HandwritingTracing.exe`，双击即可打开。字体文件仍需从电脑中选择，不会打包进应用。
+1. 运行 `HandwritingTracing-1.0.0.exe` 安装版，或解压便携版后打开 `HandwritingTracing.exe`。软件已包含 Java 运行环境。
+2. 选“空白 A4”并设页数，或选“PDF 模板”并填写页码，例如 `1-2`、`1,3`。
+3. 选“自定义”直接输入文字，或选内置示例，在出现的文本框中填写姓名、班级、经历等，再点“生成可编辑正文”。未填写的字段会保留为 `【待填写：字段】`，不会猜测内容。生成后仍可任意修改正文。
+4. 选择本机 TTF/OTF 字体，按需调整字号、行距、字距。备用字体、边距、标题、参考线和外框在“更多设置”里。
+5. 逐页预览，再导出 PDF。正文会自动流入后续所选页面；单独一行输入 `\f` 可手动换页。内容装不下时软件会报错，不会悄悄截断。
 
-从源码运行需要 Python 3.10 或更新版本，以及 Tkinter：
-
-```powershell
-py -m pip install -r requirements.txt
-py app.py
-```
-
-程序不附带字体。请使用自己有权使用的 TTF/OTF 字体；所选字体缺字时，选一款包含这些字的备用字体。应用仅在本地读取输入文件，不会上传正文、模板或字体。
-
-## 图形界面
-
-1. 选“空白 A4”并设置页数，或选“使用 PDF 模板”并填写页码，如 `1-2` 或 `1,3`。
-2. 选字体，输入正文；可直接调整字号、行距、字距。
-3. 点击“预览”逐页检查，再点击“导出 PDF”。正文会自动流入后续页面；单独一行输入 `\f` 可强制换页。
-
-备用字体、页边距、标题、参考线和外框收在“更多设置”里。模板页应先预览，避开已有文字和表格分隔线。
-
-如果正文超过所选页面，程序会提示增加页面或调整字号、行距及排版区域，不会静默裁切内容。
-
-## 自行打包 Windows 应用
-
-```powershell
-py -m pip install pyinstaller
-py -m PyInstaller --noconfirm --clean --onefile --windowed --name HandwritingTracing app.py
-```
-
-生成的应用位于 `dist/HandwritingTracing.exe`。仓库只保存源码，不提交可执行文件、个人文书或用户字体。
-
-批量处理仍可使用 `cli.py`；图形应用和命令行共用同一套 PDF 排版逻辑。
+内置示例包括入团申请书、入团志愿、教师视角和同学视角的介绍人意见，以及自定义模式。示例只供起草；事实、签名和介绍意见应由实际填写人核实。仓库和安装包均不包含个人文书或用户字体。软件只在本机读取这些文件，不上传内容。
 
 ## 打印
 
-选择 A4、单面、每版 1 页，并将缩放设为“实际大小”或 100%。需要保留浅蓝参考线时选择彩色打印。对于外部 PDF 模板，先试印一页并用尺核对表格尺寸。
+选择 A4、单面、每版 1 页，并设为“实际大小”或 100%。若要打印浅蓝参考线，请选择彩色打印。使用 PDF 模板时，先试印一页并核对表格尺寸。
 
-## 使用边界
+## 构建
 
-这是排版和拓印工具，字体不代表任何人的真实笔迹。申请、推荐、签名、日期及相关事实应由对应人员核实并按实际要求填写。`PROMPTS.md` 中有可复制的通用提示词；仓库不包含个人文书、用户字体或官方空白表格。
+需要 Windows、JDK 17 或更新版本（含 `javac` 和 `jpackage`）及 PowerShell 7。`build.ps1` 会从官方来源下载 Apache PDFBox 3.0.8，核对 SHA-512，编译 Java 源码并生成带运行环境的 `.exe` 应用。生成安装版时会下载并校验 WiX 3.14.1。
 
-## 文件
+```powershell
+pwsh -File .\build.ps1 -BuildInstaller
+```
 
-- `app.py`：图形界面与预览。
-- `cli.py`：适合批量或脚本调用的命令行入口。
-- `tracing/core.py`：PDF 排版、分页、字体补字和文字对象生成。
-- `PROMPTS.md`：整理文字和生成拓印 PDF 的通用提示词。
+可传 `-TestFont "C:\路径\测试字体.ttf"` 同时运行集成测试。构建结果位于：
 
-代码采用 MIT 许可证。字体与模板遵循各自的授权条件。
+- `java/build/package/HandwritingTracing/HandwritingTracing.exe`：便携版启动程序，须与相邻的 `app` 和 `runtime` 文件夹一起使用。
+- `java/build/installer/HandwritingTracing-1.0.0.exe`：Windows 安装版。
+
+主要源码在 `java/src/main/java/tracing/`：`TracingApp.java` 负责界面，`ExampleTemplates.java` 负责示例字段，`PdfEngine.java` 负责 PDF 生成。`PROMPTS.md` 提供可复制的文字整理提示词。
+
+代码采用 MIT 许可证。[Apache PDFBox](https://pdfbox.apache.org/download) 采用 Apache License 2.0，其许可证和 NOTICE 包含在所用 JAR 中；字体及模板遵循各自的授权条件。
